@@ -311,15 +311,27 @@ export async function predictText(
       threshold: policyDelta()
     };
   }
+  if (ranked.topics.length === 0) {
+    output = {
+      ...output,
+      missing_info: unique([
+        'Nincs egyértelmű témakör; add meg a rendszert és a hibát.',
+        ...output.missing_info
+      ]).slice(0, 5)
+    };
+  }
+
   const latencyMs = Date.now() - started;
 
   const top =
     ranked.candidates.find((candidate) => candidate.id === output.primary) ?? ranked.candidates[0];
   if (!top) throw new Error('Nincs aktív megoldó a predikcióhoz');
+  const rawConfidence =
+    0.55 * output.confidence + 0.3 * top.retrievalScore + 0.15 * top.affinity;
   const confidence = Number(
     Math.max(
       0.05,
-      Math.min(0.99, 0.55 * output.confidence + 0.3 * top.retrievalScore + 0.15 * top.affinity)
+      Math.min(ranked.topics.length === 0 ? 0.3 : 0.99, rawConfidence)
     ).toFixed(3)
   );
 

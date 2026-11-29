@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '../src/lib/server/db';
 import { loadTicketFiles } from '../src/lib/server/data';
+import { parseTicketText } from '../src/lib/parse-ticket';
 import { predictText } from '../src/lib/server/predict';
 import type { ModelProvider, PredictionInput } from '../src/lib/server/model/provider';
 import type { PredictionOutput } from '../src/lib/types';
@@ -72,6 +73,17 @@ describe('routing policy', () => {
 
     expect(result.policy.mode).toBe('model-window');
     expect(result.output.primary).toBe(result.candidates[0].id);
+  });
+
+  it('flags a ticket without a topic and caps confidence', async () => {
+    const db = createDb(':memory:');
+    const result = await predictText(db, parseTicketText('???'));
+
+    expect(result.topics).toHaveLength(0);
+    expect(result.output.missing_info).toContain(
+      'Nincs egyértelmű témakör; add meg a rendszert és a hibát.'
+    );
+    expect(result.confidence).toBeLessThanOrEqual(0.3);
   });
 
   it('falls back to retrieval when the provider throws', async () => {
