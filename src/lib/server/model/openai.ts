@@ -126,25 +126,35 @@ export class OpenAIProvider implements ModelProvider {
     }
   }
 
-  async health(): Promise<{ ok: boolean; detail: string }> {
+  private async healthAt(baseUrl: string, model: string): Promise<{ ok: boolean; detail: string }> {
     try {
-      const response = await fetch(`${this.baseUrl}/models`, {
+      const response = await fetch(`${baseUrl}/models`, {
         signal: AbortSignal.timeout(5000)
       });
       if (!response.ok) return { ok: false, detail: `HTTP ${response.status}` };
       const data = (await response.json()) as { data?: Array<{ id?: string }> };
       const ids = (data.data ?? []).map((item) => item.id ?? '').filter(Boolean);
       const found = ids.some(
-        (id) => id === this.model || id.startsWith(this.model) || this.model.startsWith(id)
+        (id) => id === model || id.startsWith(model) || model.startsWith(id)
       );
       return {
         ok: found,
         detail: found
-          ? `modell elérhető: ${this.model}`
-          : `modell nincs a listában (${this.model}); elérhető: ${ids.slice(0, 5).join(', ') || 'nincs'}`
+          ? `modell elérhető: ${model}`
+          : `modell nincs a listában (${model}); elérhető: ${ids.slice(0, 5).join(', ') || 'nincs'}`
       };
     } catch (error) {
       return { ok: false, detail: (error as Error).message };
     }
+  }
+
+  async health(): Promise<{ ok: boolean; detail: string }> {
+    const primary = await this.healthAt(this.baseUrl, this.model);
+    if (primary.ok || !this.fallbackUrl) return primary;
+    const fallback = await this.healthAt(this.fallbackUrl, this.fallbackModel);
+    if (fallback.ok) {
+      return { ok: true, detail: `fallback (${fallback.detail}); primary: ${primary.detail}` };
+    }
+    return primary;
   }
 }
