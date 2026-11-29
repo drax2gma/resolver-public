@@ -22,6 +22,9 @@ export class OpenAIProvider implements ModelProvider {
   private apiKey: string;
   private timeoutMs: number;
   private numPredict: number;
+  private fallbackUrl: string;
+  private fallbackModel: string;
+  private primaryTimeoutMs: number;
 
   constructor(options?: {
     baseUrl?: string;
@@ -29,6 +32,9 @@ export class OpenAIProvider implements ModelProvider {
     apiKey?: string;
     timeoutMs?: number;
     numPredict?: number;
+    fallbackUrl?: string;
+    fallbackModel?: string;
+    primaryTimeoutMs?: number;
   }) {
     const raw = options?.baseUrl ?? process.env.OPENAI_BASE_URL ?? 'http://127.0.0.1:8080/v1';
     this.baseUrl = raw.replace(/\/+$/, '');
@@ -36,11 +42,36 @@ export class OpenAIProvider implements ModelProvider {
     this.apiKey = options?.apiKey ?? process.env.OPENAI_API_KEY ?? '';
     this.timeoutMs = options?.timeoutMs ?? Number(process.env.MODEL_TIMEOUT_MS ?? 240_000);
     this.numPredict = options?.numPredict ?? Number(process.env.MODEL_NUM_PREDICT ?? 120);
+    const fallback =
+      options?.fallbackUrl ?? process.env.OPENAI_FALLBACK_URL ?? '';
+    this.fallbackUrl = fallback.replace(/\/+$/, '');
+    this.fallbackModel =
+      options?.fallbackModel ?? process.env.OPENAI_FALLBACK_MODEL ?? this.model;
+    this.primaryTimeoutMs =
+      options?.primaryTimeoutMs ??
+      Number(process.env.OPENAI_PRIMARY_TIMEOUT_MS ?? 15_000);
   }
 
-  private async chat(system: string, user: string): Promise<string> {
+  /** Az elsődleges (GPU-s) végpont rövid timeouttal, hiba esetén a fallback. */
+  private async chatWithFallback(system: string, user: string): Promise<string> {
+    if (!this.fallbackUrl) return this.chat(system, user, this.baseUrl, this.model, this.timeoutMs);
+    try {
+      return await this.chat(system, user, this.baseUrl, this.model, this.primaryTimeoutMs);
+    } catch (error) {
+      // A GPU-claim hideg/foglalt lehet; a CPU-s fallback mindig elérhető.
+      return this.chat(system, user, this.fallbackUrl, this.fallbackModel, this.timeoutMs);
+    }
+  }
+
+  private async chat(
+    system: string,
+    user: string,
+    baseUrl: string,
+    model: string,
+    timeoutMs: number
+  ): Promise<string> {
     const body = {
-      model: this.model,
+      model,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user }
@@ -53,11 +84,11 @@ export class OpenAIProvider implements ModelProvider {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
 
-    const response = await fetch(`${this.baseUrl}/chat/completions`, {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(this.timeoutMs)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     if (!response.ok) {
       const text = await response.text().catch(() => '');
@@ -79,12 +110,12 @@ export class OpenAIProvider implements ModelProvider {
       input.topics
     );
 
-    const first = await this.chat(system, user);
+    const first = await this.chatWithFallback(system, user);
     try {
       return parseModelOutput(first);
     } catch (error) {
       const repair = `${user}\n\nA korábbi válaszod nem volt érvényes JSON a sémában. Csak a JSON-t add vissza, semmi mást.`;
-      const second = await this.chat(system, repair);
+      const second = await this.chatWithFallback(system, repair);
       try {
         return parseModelOutput(second);
       } catch (secondError) {

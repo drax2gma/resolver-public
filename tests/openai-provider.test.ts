@@ -99,6 +99,21 @@ describe('OpenAI provider', () => {
     expect(requestBodies).toHaveLength(2);
   });
 
+  it('falls back to the CPU endpoint when the primary is down', async () => {
+    replies = ['{"primary":"c01","confidence":0.7}'];
+    const provider = new OpenAIProvider({
+      baseUrl: 'http://127.0.0.1:1/v1',
+      model: 'hu-ternary-4b',
+      fallbackUrl: baseUrl,
+      fallbackModel: 'hu-ternary-4b',
+      primaryTimeoutMs: 500,
+      timeoutMs: 5000
+    });
+    const output = await provider.predict(input);
+    expect(output.primary).toBe('c01');
+    expect(requestBodies).toHaveLength(1);
+  });
+
   it('reports health from /models', async () => {
     const provider = new OpenAIProvider({ baseUrl, model: 'hu-ternary-4b', timeoutMs: 5000 });
     const health = await provider.health();
