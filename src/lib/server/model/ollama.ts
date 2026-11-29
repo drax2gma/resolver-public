@@ -1,37 +1,7 @@
-import { z } from 'zod';
 import type { PredictionOutput } from '../../types';
 import { buildPrompt } from './prompt';
+import { parseModelOutput } from './output';
 import type { ModelProvider, PredictionInput } from './provider';
-
-const outputSchema = z.object({
-  primary: z.string(),
-  alternatives: z.array(z.string()).default([]),
-  additional_solver_ids: z.array(z.string()).default([]),
-  confidence: z.coerce.number().min(0).max(1).default(0.5),
-  rationale: z.string().default(''),
-  topics: z.array(z.string()).default([]),
-  missing_info: z.array(z.string()).default([])
-});
-
-function stripFences(content: string): string {
-  const trimmed = content.trim();
-  if (!trimmed.startsWith('```')) return trimmed;
-  return trimmed.replace(/^```[a-zA-Z]*\s*/, '').replace(/```$/, '').trim();
-}
-
-function parseOutput(content: string): PredictionOutput {
-  const raw = JSON.parse(stripFences(content)) as unknown;
-  const parsed = outputSchema.parse(raw);
-  return {
-    primary: parsed.primary,
-    alternatives: parsed.alternatives,
-    additional_solver_ids: parsed.additional_solver_ids,
-    confidence: parsed.confidence,
-    rationale: parsed.rationale,
-    topics: parsed.topics,
-    missing_info: parsed.missing_info
-  };
-}
 
 export class OllamaProvider implements ModelProvider {
   name = 'ollama';
@@ -106,12 +76,12 @@ export class OllamaProvider implements ModelProvider {
 
     const first = await this.chat(system, user);
     try {
-      return parseOutput(first);
+      return parseModelOutput(first);
     } catch (error) {
       const repair = `${user}\n\nA korábbi válaszod nem volt érvényes JSON a sémában. Csak a JSON-t add vissza, semmi mást.`;
       const second = await this.chat(system, repair);
       try {
-        return parseOutput(second);
+        return parseModelOutput(second);
       } catch (secondError) {
         throw new Error(
           `Érvénytelen modellválasz: ${(secondError as Error).message}; első hiba: ${(error as Error).message}`
