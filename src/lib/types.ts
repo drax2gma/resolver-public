@@ -64,12 +64,31 @@ export interface PredictionOutput {
   missing_info: string[];
 }
 
+export type RoutingPolicyMode =
+  | 'model'
+  | 'model-window'
+  | 'retrieval'
+  | 'retrieval-anchor'
+  | 'retrieval-fallback';
+
+export interface RoutingPolicy {
+  mode: RoutingPolicyMode;
+  reason: string;
+  modelPrimary: string | null;
+  retrievalTop: string | null;
+  /** A modell jelöltjének retrieval-pontszáma mínusz a top1 pontszáma. */
+  delta: number | null;
+  /** A `retrieval-anchor` módban használt tűréshatár. */
+  threshold: number | null;
+}
+
 export interface PredictionResult {
   input: TicketInput;
   provider: string;
   model: string;
   candidates: Candidate[];
   output: PredictionOutput;
+  policy: RoutingPolicy;
   confidence: number;
   latencyMs: number;
   topics: string[];
@@ -102,6 +121,8 @@ export interface RecommendationResponse {
   primary: PublicSolver;
   alternatives: PublicSolver[];
   confidence: number;
+  missingInfo: string[];
+  policy: RoutingPolicy;
   why: {
     topics: WhyTopic[];
     solverTopics: string[];

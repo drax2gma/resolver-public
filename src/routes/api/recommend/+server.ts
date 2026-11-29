@@ -57,6 +57,8 @@ export const POST: RequestHandler = async ({ request }) => {
     primary,
     alternatives,
     confidence: result.confidence,
+    missingInfo: result.output.missing_info,
+    policy: result.policy,
     why: {
       topics: result.topics.map((id) => ({ id, label: topicLabel(id) })),
       solverTopics: primaryCandidate?.temakorok.slice(0, 6) ?? [],

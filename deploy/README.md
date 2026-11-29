@@ -57,6 +57,11 @@ MODEL_PROVIDER=ollama
 OLLAMA_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=qwen3.5:2b
 MODEL_TIMEOUT_MS=240000
+# Hibrid policy: a modell csak a rangsor élcsoportjából választhat.
+ROUTING_POLICY=hybrid
+POLICY_DELTA=0.10
+# fallback: modellhiba -> retrieval top1; strict: 502 (régi viselkedés)
+MODEL_FAILURE_POLICY=fallback
 MODEL_NUM_CTX=4096
 MODEL_NUM_PREDICT=120
 OLLAMA_NUM_THREAD=4

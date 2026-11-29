@@ -68,6 +68,14 @@ repair-körrel újrapróbál. A health a `/v1/models`-t nézi. A modell csak a
 szűkített jelöltlistából választ; a determinisztikus router marad az
 igazságforrás.
 
+**Hibrid policy:** a modell csak a rangsor élcsoportjából választhat. Ha a
+jelöltje több mint `POLICY_DELTA` (default 0.10) ponttal a top1 alatt van, a
+retrieval top1 dönt (`policy.mode=retrieval-anchor`). A sávon belül a modell
+választ; a tiszta baseline `ROUTING_POLICY=retrieval`, a régi viselkedés
+`ROUTING_POLICY=model`. Ha a modell nem ad érvényes választ,
+`MODEL_FAILURE_POLICY=fallback` (default) esetén a retrieval top1 a válasz;
+`strict` esetén 502.
+
 ## YAML router
 
 | Fájl | Tartalom |
@@ -87,7 +95,7 @@ a megoldók és szabályok nem kerülnek a DB-be.
 
 ## API
 
-- `POST /api/recommend` — `{ text }` → `primary`, `alternatives`, `confidence`, `why`.
+- `POST /api/recommend` — `{ text }` → `primary`, `alternatives`, `confidence`, `missingInfo`, `policy`, `why`.
 - `POST /api/feedback` — anonim 👍/👎; 👎 esetén személy/szervezet + indoklás.
 - `GET /api/tickets` — a `tickets/` mappa `.txt` fájljai (minta jegyek).
 - `GET /api/router` — az editorhoz: megoldók (a feedback-választóhoz),

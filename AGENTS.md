@@ -27,8 +27,15 @@ mögötti auth esetén szabad kitenni.
   YAML lint); mentéskor a szerver validál. A write endpoint origin-ellenőrzött,
   de **nincs authentikálva** — a szerkesztőt csak védett hálózaton szabad hagyni.
 - Predikció: `rankCandidates()` (YAML témakör + SQLite affinitás) → szűk
-  jelöltlista → prompt → validált JSON → specialista-prior → confidence.
-  Ismeretlen solver ID-t eldob; a modell nem írja felül a routert.
+  jelöltlista → prompt → validált JSON → specialista-prior → hibrid policy →
+  confidence. Ismeretlen solver ID-t eldob.
+- **Hibrid policy** (`ROUTING_POLICY=hybrid|retrieval|model`, default hybrid):
+  a modell csak a `POLICY_DELTA` (default 0.10) sávon belüli jelöltet
+  választhatja; azon kívül a retrieval top1 dönt (`retrieval-anchor`).
+  `MODEL_FAILURE_POLICY=fallback` (default) esetén a modellhiba
+  retrieval-válasszá alakul; `strict` a régi 502-t adja.
+- A válasz `policy` és `missingInfo` mezőt is ad; a UI a policy-t és a
+  hiányzó információt is mutatja.
 - A SQLite csak a tanult tudást tárolja: `examples`, `topic_stats`. A megoldók,
   szervezetek, témakörök és szabályok YAML-ban élnek.
 

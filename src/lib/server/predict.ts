@@ -3,6 +3,7 @@ import type {
   Candidate,
   PredictionOutput,
   PredictionResult,
+  RoutingPolicy,
   SimilarExample,
   Solver,
   TicketInput
@@ -138,6 +139,120 @@ function normalizeOutput(
   };
 }
 
+function policyKind(): 'hybrid' | 'retrieval' | 'model' {
+  const raw = (process.env.ROUTING_POLICY ?? 'hybrid').toLowerCase();
+  if (raw === 'retrieval' || raw === 'model') return raw;
+  return 'hybrid';
+}
+
+function policyDelta(): number {
+  const raw = Number(process.env.POLICY_DELTA ?? 0.1);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 0.1;
+}
+
+function withPrimary(output: PredictionOutput, primary: string): PredictionOutput {
+  if (output.primary === primary) return output;
+  return {
+    ...output,
+    primary,
+    alternatives: unique([output.primary, ...output.alternatives])
+      .filter((id) => id !== primary)
+      .slice(0, 3)
+  };
+}
+
+function retrievalOutput(
+  top: Candidate,
+  candidates: Candidate[],
+  topics: string[],
+  reason: string
+): PredictionOutput {
+  return {
+    primary: top.id,
+    alternatives: candidates.slice(1, 3).map((candidate) => candidate.id),
+    additional_solver_ids: [],
+    confidence: Math.max(0.3, Math.min(0.9, 0.35 + top.retrievalScore * 0.55)),
+    rationale: reason,
+    topics,
+    missing_info: []
+  };
+}
+
+/**
+ * Hibrid policy: a modell csak a rangsor élcsoportjából választhat.
+ * - retrieval: mindig a top1 (baseline / A-B kar).
+ * - model: a régi viselkedés, a modell bármelyik jelöltet választhatja.
+ * - hybrid (default): ha a modell jelöltje több mint POLICY_DELTA ponttal
+ *   a top1 alatt van, a top1 dönt; a modell a sávon belül marad.
+ */
+function applyRoutingPolicy(
+  output: PredictionOutput,
+  candidates: Candidate[],
+  topics: string[]
+): { output: PredictionOutput; policy: RoutingPolicy } {
+  const top = candidates[0];
+  if (!top) throw new Error('Nincs jelölt a routing policyhoz');
+  const mode = policyKind();
+  const threshold = policyDelta();
+  const modelPrimary = output.primary;
+  const pick = candidates.find((candidate) => candidate.id === modelPrimary) ?? top;
+  const delta = Number((pick.retrievalScore - top.retrievalScore).toFixed(3));
+
+  if (mode === 'retrieval') {
+    return {
+      output: withPrimary(output, top.id),
+      policy: {
+        mode: 'retrieval',
+        reason: 'ROUTING_POLICY=retrieval: a determinisztikus rangsor dönt.',
+        modelPrimary,
+        retrievalTop: top.id,
+        delta,
+        threshold
+      }
+    };
+  }
+
+  if (mode === 'model') {
+    return {
+      output: withPrimary(output, modelPrimary),
+      policy: {
+        mode: 'model',
+        reason: 'ROUTING_POLICY=model: a modell választása dönt.',
+        modelPrimary,
+        retrievalTop: top.id,
+        delta,
+        threshold
+      }
+    };
+  }
+
+  if (delta < -threshold) {
+    return {
+      output: withPrimary(output, top.id),
+      policy: {
+        mode: 'retrieval-anchor',
+        reason: `A modell jelöltje (${pick.nev}) ${Math.abs(delta).toFixed(2)} ponttal a rangsor top1 (${top.nev}) alatt van; a determinisztikus rangsor dönt.`,
+        modelPrimary,
+        retrievalTop: top.id,
+        delta,
+        threshold
+      }
+    };
+  }
+
+  return {
+    output,
+    policy: {
+      mode: 'model-window',
+      reason: 'A modell a rangsor élcsoportjából választott.',
+      modelPrimary,
+      retrievalTop: top.id,
+      delta,
+      threshold
+    }
+  };
+}
+
 export interface PredictOptions {
   provider?: ModelProvider;
 }
@@ -160,18 +275,47 @@ export async function predictText(
   );
   const provider = options.provider ?? getProvider();
   const started = Date.now();
-  const raw = await provider.predict({
-    ticket: input,
-    candidates: ranked.candidates,
-    examples,
-    rules,
-    topics: ranked.topics
-  });
-  const output = normalizeOutput(raw, ranked.candidates, solvers, ranked.topics);
+  let output: PredictionOutput;
+  let policy: RoutingPolicy;
+  try {
+    const raw = await provider.predict({
+      ticket: input,
+      candidates: ranked.candidates,
+      examples,
+      rules,
+      topics: ranked.topics
+    });
+    const normalized = normalizeOutput(raw, ranked.candidates, solvers, ranked.topics);
+    const decided = applyRoutingPolicy(normalized, ranked.candidates, ranked.topics);
+    output = decided.output;
+    policy = decided.policy;
+  } catch (error) {
+    if ((process.env.MODEL_FAILURE_POLICY ?? 'fallback').toLowerCase() === 'strict') {
+      throw error;
+    }
+    const top = ranked.candidates[0];
+    if (!top) throw error;
+    const detail = (error as Error).message.slice(0, 160);
+    output = retrievalOutput(
+      top,
+      ranked.candidates,
+      ranked.topics,
+      `A modell nem adott érvényes választ (${detail}); a determinisztikus rangsor döntött.`
+    );
+    policy = {
+      mode: 'retrieval-fallback',
+      reason: `A modell hibát adott (${detail}); a determinisztikus rangsor döntött.`,
+      modelPrimary: null,
+      retrievalTop: top.id,
+      delta: null,
+      threshold: policyDelta()
+    };
+  }
   const latencyMs = Date.now() - started;
 
   const top =
     ranked.candidates.find((candidate) => candidate.id === output.primary) ?? ranked.candidates[0];
+  if (!top) throw new Error('Nincs aktív megoldó a predikcióhoz');
   const confidence = Number(
     Math.max(
       0.05,
@@ -185,6 +329,7 @@ export async function predictText(
     model: provider.model,
     candidates: ranked.candidates,
     output,
+    policy,
     confidence,
     latencyMs,
     topics: ranked.topics,

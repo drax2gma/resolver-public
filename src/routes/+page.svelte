@@ -430,8 +430,15 @@
             </div>
           </div>
 
+          {#if recommendation.policy.mode === 'retrieval' || recommendation.policy.mode === 'retrieval-anchor' || recommendation.policy.mode === 'retrieval-fallback'}
+            <div class="notice" style="margin-top:.75rem">{recommendation.policy.reason}</div>
+          {/if}
+
           <h3 style="margin-top:1rem">Miért?</h3>
           <ul class="why-list">
+            {#if recommendation.missingInfo.length}
+              <li><strong>Hiányzó információ:</strong> {recommendation.missingInfo.join('; ')}</li>
+            {/if}
             {#if recommendation.why.topics.length}
               <li>
                 <strong>Témakör-egyezés:</strong>
