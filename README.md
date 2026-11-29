@@ -51,6 +51,23 @@ A válaszok `latencyMs` értéke a UI-ban látszik. CPU-n a 2B új promptja
 ~50–70 s, a cache-elt ismétlés ~4 s; 8 GB RAM-on a `qwen3:1.7b` a
 gyorsabb, biztonságosabb alternatíva.
 
+### Opcionális: OpenAI-kompatibilis végpont
+
+A `bitnet serve` vagy `llama-server` (OpenAI API) közvetlenül használható:
+
+```bash
+export MODEL_PROVIDER=openai
+export OPENAI_BASE_URL=http://p510:18195/v1   # a /v1 része a base URL-nek
+export OPENAI_MODEL=hu-ternary-4b
+npm run dev
+```
+
+A provider a `POST /v1/chat/completions`-t hívja (temperature 0, max_tokens,
+`enable_thinking: false`), a választ a közös JSON-sémával validálja, és egy
+repair-körrel újrapróbál. A health a `/v1/models`-t nézi. A modell csak a
+szűkített jelöltlistából választ; a determinisztikus router marad az
+igazságforrás.
+
 ## YAML router
 
 | Fájl | Tartalom |
