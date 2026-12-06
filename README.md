@@ -57,7 +57,7 @@ A `bitnet serve` vagy `llama-server` (OpenAI API) közvetlenül használható:
 
 ```bash
 export MODEL_PROVIDER=openai
-export OPENAI_BASE_URL=http://p510:18195/v1   # a /v1 része a base URL-nek
+export OPENAI_BASE_URL=http://127.0.0.1:18195/v1   # a /v1 része a base URL-nek
 export OPENAI_MODEL=hu-ternary-4b
 npm run dev
 ```
