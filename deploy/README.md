@@ -66,9 +66,9 @@ MODEL_NUM_CTX=4096
 MODEL_NUM_PREDICT=120
 OLLAMA_NUM_THREAD=4
 
-# A m2max-os pilot élő beállítása: MODEL_NUM_CTX=32768 (qwen3.6:35b-mlx).
-# A 32k a m2max globális OLLAMA_CONTEXT_LENGTH értéke; a kisebb placeholderek
-# (qwen3.5:2b) a saját RAM-jukhoz igazítsák.
+# A m2max-os pilot élő beállítása: MODEL_NUM_CTX=131072
+# (ornith-1.5:9b-q8-128k, a modellben rögzített 128k context).
+# A kisebb placeholderek (qwen3.5:2b) a saját RAM-jukhoz igazítsák.
 
 # Csak reverse proxy mögött:
 PROTOCOL_HEADER=x-forwarded-proto
