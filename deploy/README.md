@@ -53,22 +53,25 @@ NODE_ENV=production
 DATA_DIR=/var/lib/resolver
 DB_PATH=/var/lib/resolver/resolver.db
 
-MODEL_PROVIDER=ollama
-OLLAMA_URL=http://127.0.0.1:11434
-OLLAMA_MODEL=qwen3.5:2b
+# 2026-12-11 óta az éles pilot az oMLX Qwen4-et használja (OpenAI provider).
+MODEL_PROVIDER=openai
+OPENAI_BASE_URL=https://m2max.fossa-ide.ts.net/v1
+OPENAI_MODEL=Qwen4-35B-A3B-oQ3e-mtp
+OPENAI_API_KEY=
 MODEL_TIMEOUT_MS=240000
+MODEL_NUM_PREDICT=120
 # Hibrid policy: a modell csak a rangsor élcsoportjából választhat.
 ROUTING_POLICY=hybrid
 POLICY_DELTA=0.10
 # fallback: modellhiba -> retrieval top1; strict: 502 (régi viselkedés)
 MODEL_FAILURE_POLICY=fallback
-MODEL_NUM_CTX=4096
-MODEL_NUM_PREDICT=120
-OLLAMA_NUM_THREAD=4
 
-# A m2max-os pilot élő beállítása: MODEL_NUM_CTX=131072
-# (ornith-1.5:9b-q8-128k, a modellben rögzített 128k context).
-# A kisebb placeholderek (qwen3.5:2b) a saját RAM-jukhoz igazítsák.
+# Legacy helyi Ollama (a m2max-on 2026-12-11 óta nincs):
+# MODEL_PROVIDER=ollama
+# OLLAMA_URL=http://127.0.0.1:11434
+# OLLAMA_MODEL=qwen3.5:2b
+# MODEL_NUM_CTX=4096
+# OLLAMA_NUM_THREAD=4
 
 # Csak reverse proxy mögött:
 PROTOCOL_HEADER=x-forwarded-proto
@@ -114,21 +117,15 @@ A proxy mintában a `Host` és az `X-Forwarded-Proto` fejléc átadása azért k
 hogy a SvelteKit a helyes origin-t lássa (a Router mentés origin-ellenőrzése és
 a redirectek miatt).
 
-## 5. Ollama (opcionális)
+## 5. LLM: oMLX (ajánlott)
 
 Ha nem kell modell, `MODEL_PROVIDER=fake` is elég; a retrieval-baseline
-ollama nélkül is végigviszi a flow-t.
+LLM nélkül is végigviszi a flow-t. Élesben 2026-12-11 óta a m2max oMLX
+Qwen4-et használjuk openai providerrel (a tailnet `/v1` végpontján).
 
-```bash
-# Telepítés az ollama dokumentációja szerint, majd:
-ollama pull qwen3.5:2b
-```
-
-CPU-s systemd minta: `deploy/ollama.service`. A modell mérete és a
-`MODEL_NUM_CTX`/`MODEL_NUM_PREDICT` értékek a rendelkezésre álló RAM-hoz
-igazíthatók. A pilot élő beállítása `qwen3.5:2b` (2,7 GB): új prompt ~50–70 s,
-cache-elt ismétlés ~4 s. Kisebb RAM-on vagy alacsonyabb latency-igénynél a
-`qwen3:1.7b` (1,4 GB) a gyorsabb alternatíva.
+A helyi Ollama már nem része az üzemnek; a `deploy/ollama.service` csak
+történelmi minta. Ha valaki mégis saját Ollamát futtat, a régi
+`MODEL_PROVIDER=ollama` ág változatlanul működik.
 
 ## 6. Backup
 

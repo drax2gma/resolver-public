@@ -51,16 +51,20 @@ A válaszok `latencyMs` értéke a UI-ban látszik. CPU-n a 2B új promptja
 ~50–70 s, a cache-elt ismétlés ~4 s; 8 GB RAM-on a `qwen3:1.7b` a
 gyorsabb, biztonságosabb alternatíva.
 
-### Opcionális: OpenAI-kompatibilis végpont
+### oMLX / OpenAI-kompatibilis végpont (ajánlott)
 
-A `bitnet serve` vagy `llama-server` (OpenAI API) közvetlenül használható:
+2026-12-11 óta az éles pilot a m2max oMLX Qwen4-et használja. A `bitnet
+serve`, `llama-server` és az oMLX (OpenAI API) közvetlenül használható:
 
 ```bash
 export MODEL_PROVIDER=openai
-export OPENAI_BASE_URL=http://127.0.0.1:18195/v1   # a /v1 része a base URL-nek
-export OPENAI_MODEL=hu-ternary-4b
+export OPENAI_BASE_URL=https://m2max.fossa-ide.ts.net/v1   # a /v1 a base URL része
+export OPENAI_MODEL=Qwen4-35B-A3B-oQ3e-mtp
 npm run dev
 ```
+
+Helyi OpenAI-kompatibilis szerverhez a base URL lehet pl.
+`http://127.0.0.1:18195/v1`.
 
 A provider a `POST /v1/chat/completions`-t hívja (temperature 0, max_tokens,
 `enable_thinking: false`), a választ a közös JSON-sémával validálja, és egy
