@@ -56,7 +56,7 @@ DB_PATH=/var/lib/resolver/resolver.db
 # 2026-12-11 óta az éles pilot az oMLX Qwen4-et használja (OpenAI provider).
 MODEL_PROVIDER=openai
 OPENAI_BASE_URL=https://m2max.fossa-ide.ts.net/v1
-OPENAI_MODEL=Qwen4-35B-A3B-oQ3e-mtp
+OPENAI_MODEL=Qwen4-35B-A3B-oQ4e-mtp
 OPENAI_API_KEY=
 MODEL_TIMEOUT_MS=240000
 MODEL_NUM_PREDICT=120

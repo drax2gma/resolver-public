@@ -59,7 +59,7 @@ serve`, `llama-server` és az oMLX (OpenAI API) közvetlenül használható:
 ```bash
 export MODEL_PROVIDER=openai
 export OPENAI_BASE_URL=https://m2max.fossa-ide.ts.net/v1   # a /v1 a base URL része
-export OPENAI_MODEL=Qwen4-35B-A3B-oQ3e-mtp
+export OPENAI_MODEL=Qwen4-35B-A3B-oQ4e-mtp
 npm run dev
 ```
 
